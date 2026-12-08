@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SafeRoute</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <header class="apple-island-wrap" id="topBar">
+    <div class="apple-island glass-frosted">
+      <div class="brand-cluster"><span class="pulse-dot" id="solarDot"></span><span class="brand-name">SafeRoute</span></div>
+      <div class="apple-seg" id="contextToggle">
+        <div class="seg-slider" id="segThumb"></div>
+        <button type="button" class="seg active" data-mode="day">Day</button>
+        <button type="button" class="seg" data-mode="night">Night</button>
+        <button type="button" class="seg" data-mode="solo">Solo</button>
+      </div>
+    </div>
+    <div id="checkInPill" class="checkin-pill glass-frosted hidden">
+      <span class="checkin-pulse"></span><span class="mono" id="checkInTimerText">15:00</span>
+      <button type="button" id="checkInSafeBtn" class="checkin-ok-btn">I'm Safe</button>
+    </div>
+  </header>
+
+  <div id="navBanner" class="nav-banner glass-frosted hidden">
+    <div class="nav-arrow-box" id="navTurnIcon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+    <div class="nav-text-col">
+      <div class="nav-top-row"><span class="nav-dist mono" id="navStepDist">120 m</span><span class="nav-badge mono" id="navStepCounter">1 / 4</span></div>
+      <div class="nav-street" id="navStepText">Head forward</div>
+      <div class="nav-progress"><div class="nav-progress-bar" id="navProgressFill"></div></div>
+    </div>
+    <div class="nav-controls">
+      <button type="button" id="voiceToggleBtn" class="icon-pill-btn" title="Voice">
+        <svg id="voiceOnIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg id="voiceOffIcon" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+      <button type="button" id="prevStepBtn" class="icon-pill-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6"/></svg></button>
+      <button type="button" id="nextStepBtn" class="icon-pill-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg></button>
+      <button type="button" id="endNavBtn" class="end-pill-btn">End</button>
+    </div>
+  </div>
+
+  <div id="liveNavHud" class="trip-hud glass-frosted hidden">
+    <div class="hud-stats"><span class="hud-eta mono" id="hudEtaText">4 min</span><span class="hud-meta mono" id="hudDistArriveText">1.2 km</span></div>
+    <div class="hud-actions">
+      <button type="button" id="simWalkBtn" class="sim-btn"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg><span id="simLabel">Demo</span></button>
+      <button type="button" id="hudRecenterBtn" class="recenter-btn">Center</button>
+    </div>
+  </div>
+
+  <div id="centerPickerOverlay" class="center-picker hidden">
+    <div class="pin-3d" id="pickerPin"><div class="pin-orb"></div><div class="pin-needle"></div><div class="pin-shadow"></div></div>
+    <div class="picker-dock glass-frosted">
+      <div class="picker-copy"><span class="cap-label" id="pickerSub">CHOOSE LOCATION</span><span id="pickerLabel">Pan map to align pin</span></div>
+      <div class="picker-btns"><button type="button" id="cancelPickerBtn" class="ghost-btn">Cancel</button><button type="button" id="confirmPickerBtn" class="blue-btn">Set Pin</button></div>
+    </div>
+  </div>
+
+  <aside class="control-rail">
+    <div class="rail-group glass-frosted">
+      <button type="button" class="rail-btn" id="compassBtn" title="North"><svg id="compassNeedle" width="16" height="16" viewBox="0 0 24 24" fill="none"><polygon points="12,3 15,12 12,10.5 9,12" fill="#ef4444"/><polygon points="12,21 15,12 12,13.5 9,12" fill="#94a3b8"/></svg></button>
+      <div class="sep-line"></div>
+      <button type="button" class="rail-btn" id="locateMeBtn" title="My Location"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></button>
+    </div>
+    <div class="rail-group glass-frosted">
+      <button type="button" class="rail-btn" id="zoomInBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+      <div class="sep-line"></div>
+      <button type="button" class="rail-btn" id="zoomOutBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+    </div>
+    <div class="rail-group glass-frosted">
+      <button type="button" class="rail-btn" id="roundTripBtn" title="Return Corridor"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+      <div class="sep-line"></div>
+      <button type="button" class="rail-btn" id="safeHavenQuickBtn" title="Nearest Safe Haven"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></button>
+      <div class="sep-line"></div>
+      <button type="button" class="rail-btn" id="reportPinToggle" title="Flag Hazard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg></button>
+      <div class="sep-line"></div>
+      <button type="button" class="rail-btn sos-label" id="sosOpenBtn">SOS</button>
+    </div>
+  </aside>
+
+  <div id="pinModeBanner" class="hazard-toast glass-frosted hidden"><span>Tap street to flag hazard</span><button type="button" id="cancelPinMode">Cancel</button></div>
+
+  <section class="sheet state-half glass-sheet" id="bottomSheet">
+    <div class="grabber-area" id="sheetHandleZone"><div class="grabber"></div></div>
+
+    <div class="peek-bar" id="collapsedBar">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span id="collapsedSummaryText">Where would you like to go?</span>
+    </div>
+
+    <div class="sticky-actions hidden" id="quickNavBar">
+      <button type="button" id="startNavBtn" class="go-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Start</span></button>
+      <button type="button" id="toggleStepsBtn" class="soft-pill">Steps</button>
+      <button type="button" id="openDossierBtn" class="soft-pill"><span class="aqi-dot" id="miniAqiDot"></span><span id="miniDossierLabel">Area</span></button>
+      <button type="button" id="shareTripBtn" class="circle-pill" title="Share"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg></button>
+    </div>
+
+    <div class="sheet-scroll" id="sheetBody">
+      <form id="routeForm" class="planner-form" novalidate autocomplete="off">
+        <div class="address-card">
+          <div class="route-timeline"><span class="dot-start"></span><span class="line-link"></span><span class="dot-end"></span></div>
+          <div class="inputs-col">
+            <div class="input-row">
+              <input type="text" id="originInput" placeholder="Starting point" />
+              <button type="button" class="clear-btn hidden" id="clearOriginBtn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+              <button type="button" class="pin-btn" id="pickOriginBtn" title="Drop Pin"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg></button>
+            </div>
+            <div class="row-divider"><button type="button" class="swap-btn" id="swapBtn" title="Swap"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg></button></div>
+            <div class="input-row">
+              <input type="text" id="destInput" placeholder="Where to?" />
+              <button type="button" class="clear-btn hidden" id="clearDestBtn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+              <button type="button" class="pin-btn" id="pickDestBtn" title="Drop Pin"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <ul class="suggestions-box hidden" id="inlineSuggestions"></ul>
+
+        <!-- Compact Single Row: Nearby Chips + Companion Tools -->
+        <div class="chips-strip" id="presetChips">
+          <button type="button" class="chip accent-chip" data-gps="1">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+            <span>My GPS</span>
+          </button>
+          <button type="button" class="chip" id="startTimerBtn">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>Timer</span>
+          </button>
+          <button type="button" class="chip" id="fakeCallBtn">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            <span>Fake Call</span>
+          </button>
+          <button type="button" class="chip" id="nearestShelterBtn">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Safe Haven</span>
+          </button>
+          <span class="chip-hint" id="nearbyStatus">Scanning...</span>
+        </div>
+
+        <div class="action-row">
+          <div class="mode-switch" id="travelModeToggle">
+            <button type="button" class="m-btn active" data-profile="foot-walking">Walk</button>
+            <button type="button" class="m-btn" data-profile="driving-car">Drive</button>
+          </div>
+          <button type="submit" class="primary-cta" id="findRouteBtn">Find Safe Route</button>
+        </div>
+      </form>
+
+      <div id="statusMessage" class="status-banner hidden"></div>
+      <div id="skeletonLoader" class="skel-stack hidden"><div class="skel-card"></div><div class="skel-card"></div></div>
+
+      <div id="stepsDrawer" class="surface-card hidden">
+        <div class="card-head"><span class="cap-label">TURN-BY-TURN STEPS</span><span class="mono" id="stepsTotalMeta">--</span></div>
+        <ol id="stepsList" class="steps-ol"></ol>
+      </div>
+
+      <div id="routesContainer" class="routes-list"></div>
+    </div>
+  </section>
+
+  <section id="dossierDrawer" class="dossier-sheet glass-frosted hidden">
+    <div class="card-head"><div><span class="cap-label">DESTINATION INTELLIGENCE</span><h2 id="dossierTitle">Destination</h2></div><button type="button" class="x-circle" id="closeDossierBtn">✕</button></div>
+    <div class="metrics-grid">
+      <div class="metric-box"><span class="cap-label">AIR QUALITY</span><div class="metric-num mono" id="dossierAqi">--</div><span class="metric-sub" id="dossierAqiSub">--</span></div>
+      <div class="metric-box"><span class="cap-label">SAFE HAVEN</span><div class="metric-num mono" id="dossierHavenDist">--</div><span class="metric-sub" id="dossierHavenName">--</span></div>
+      <div class="metric-box"><span class="cap-label">VISIBILITY</span><div class="metric-num mono" id="dossierVis">--</div><span class="metric-sub" id="dossierWeatherSub">--</span></div>
+      <div class="metric-box"><span class="cap-label">AREA SCORE</span><div class="metric-num mono" id="dossierDistrictScore">--</div><span class="metric-sub" id="dossierDistrictName">--</span></div>
+    </div>
+    <div class="surface-card"><span class="cap-label">NEAREST SAFE HAVENS</span><ul id="havenList" class="haven-list"></ul></div>
+  </section>
+
+  <div id="sosModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-frosted">
+      <div class="card-head"><div><span class="cap-label">EMERGENCY GUARDIAN</span><h3>Quick Assistance</h3></div><button type="button" class="x-circle" id="closeSosModal">✕</button></div>
+      <div class="sos-grid">
+        <a href="tel:112" class="sos-item"><span class="sos-code mono">112</span><span>National Police</span></a>
+        <a href="tel:1091" class="sos-item"><span class="sos-code mono">1091</span><span>Women Helpline</span></a>
+        <a href="tel:108" class="sos-item"><span class="sos-code mono">108</span><span>Ambulance</span></a>
+        <button type="button" id="sosShareLocBtn" class="sos-item accent"><span class="sos-code">GPS</span><span>Share Live Pin</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="fakeCallScreen" class="call-overlay hidden">
+    <div class="call-top">
+      <span class="cap-label">INCOMING CALL · MOBILE</span>
+      <div class="caller-avatar">M</div>
+      <h2 class="caller-name">Mom</h2>
+      <span class="caller-status" id="callStatusText">Calling...</span>
+    </div>
+    <div class="call-actions">
+      <button type="button" id="declineCallBtn" class="call-circle decline"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg></button>
+      <button type="button" id="acceptCallBtn" class="call-circle accept"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+    </div>
+  </div>
+
+  <div id="hazardModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-frosted">
+      <div class="card-head"><h3>Flag Unsafe Spot</h3><button type="button" class="x-circle" id="closeHazardModal">✕</button></div>
+      <p class="coord-pill mono" id="modalCoordsText">0.0000, 0.0000</p>
+      <form id="hazardForm" class="hazard-form">
+        <select id="hazardCategory"><option value="BROKEN_STREETLIGHT">Dark / Broken Streetlight</option><option value="UNSAFE_HARASSMENT_SPOT">Isolated / Harassment Risk</option><option value="POTHOLE_WATERLOGGING">Severe Pothole / Waterlogging</option><option value="STRAY_DOG_PACK">Aggressive Stray Dogs</option></select>
+        <input type="text" id="hazardDesc" maxlength="120" placeholder="Optional note" />
+        <button type="submit" class="primary-cta">Save Report</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
